@@ -1,20 +1,20 @@
-# Hotline Pabianitze — native port
+# Hotline Pabianitze — natywny port
 
-A port of the DOS game *Hotline Pabianitze* (Wykop GameDev / KWEJK Arts
-Studio, built on Tomasz Raniszewski's 1999 raycaster "Niszczyciel") to modern
-Linux and Windows.
+Port DOS-owej gry *Hotline Pabianitze* (Wykop GameDev / KWEJK Arts Studio,
+zbudowanej na raycasterze „Niszczyciel” Tomasza Raniszewskiego z 1999 roku)
+na współczesnego Linuksa i Windowsa.
 
-The game code was reverse-engineered from the original `START.EXE` and
-translated line by line to C. It runs on SDL3 and reads the **original,
-unmodified game data**. Gameplay, levels, graphics and sounds are the
-original's; only game-breaking bugs are fixed, and each fix is listed in
-[docs/DEVIATIONS.md](docs/DEVIATIONS.md).
+Kod gry został odtworzony (reverse engineering) z oryginalnego `START.EXE`
+i przetłumaczony linijka po linijce na C. Działa na SDL3 i czyta
+**oryginalne, niezmienione pliki gry**. Rozgrywka, poziomy, grafika i dźwięki
+pochodzą z oryginału; poprawione są tylko błędy psujące grę, a każda poprawka
+jest opisana w [docs/DEVIATIONS.md](docs/DEVIATIONS.md).
 
-## Building
+## Budowanie
 
-Requirements: CMake ≥ 3.21, a C99 compiler and SDL3 (3.2 or newer). Everything
-else is in the repository: the game files in `data/`, stb_vorbis in
-`src/thirdparty/`, and the SDL3 files the Windows build needs in `deps/`.
+Wymagania: CMake ≥ 3.21, kompilator C99 i SDL3 (3.2 lub nowsze). Cała reszta
+jest w repozytorium: pliki gry w `data/`, stb_vorbis w `src/thirdparty/`,
+a pliki SDL3 potrzebne do wersji na Windowsa w `deps/`.
 
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
@@ -24,106 +24,109 @@ cmake --build build
 
 ### Windows
 
-Cross-compiled from Linux into `build-win/`:
+Kompilacja skrośna z Linuksa do `build-win/`:
 
 ```sh
 tools/build-windows.sh
 ```
 
-The script uses `x86_64-w64-mingw32-gcc` if it is installed, otherwise
-[`zig cc`](https://ziglang.org/), which ships its own MinGW-w64. The
-toolchain file is `cmake/mingw-w64.cmake`. SDL3 comes from
-`deps/sdl3-mingw/`, the 64-bit part of the official SDL3 MinGW development
-package (3.4.22): `SDL3.dll`, headers, import library and CMake files. If that
-folder is missing, the script downloads the package again. The result needs
-Windows 10 or later (Universal C Runtime) and was tested under Wine.
+Skrypt używa `x86_64-w64-mingw32-gcc`, jeśli jest zainstalowany, a w przeciwnym
+razie [`zig cc`](https://ziglang.org/), który ma własny MinGW-w64. Plik
+toolchaina to `cmake/mingw-w64.cmake`. SDL3 pochodzi z `deps/sdl3-mingw/`,
+czyli 64-bitowej części oficjalnej paczki deweloperskiej SDL3 dla MinGW
+(3.4.22): `SDL3.dll`, nagłówki, biblioteka importu i pliki CMake. Jeśli tego
+katalogu brakuje, skrypt pobierze paczkę ponownie. Wynik wymaga Windowsa 10
+lub nowszego (Universal C Runtime) i był testowany pod Wine.
 
-### Shareable bundle
+### Paczka do udostępniania
 
 ```sh
 tools/make-bundle.sh    # -> dist/hotline-pabianitze.zip
 ```
 
-One zip for both systems: the Linux binary, the Windows exe with `SDL3.dll`,
-and a copy of the repository's `data/`. The Linux binary uses the system's SDL3
-(3.2 or newer) and needs glibc 2.34+. `HOW-TO-RUN.txt` in the zip says so.
+Jeden zip dla obu systemów: plik wykonywalny dla Linuksa, exe dla Windowsa
+z `SDL3.dll` i kopia katalogu `data/` z repozytorium. Wersja linuksowa używa
+systemowego SDL3 (3.2 lub nowszego) i wymaga glibc 2.34+. Mówi o tym plik
+`HOW-TO-RUN.txt` w zipie.
 
-### Music
+### Muzyka
 
-Any `.wav` the game loads can be replaced by an `.ogg` with the same name next
-to it, and the `.ogg` is used if present. Stereo files play in stereo.
-Decoding uses [stb_vorbis](https://github.com/nothings/stb) (public domain,
-`src/thirdparty/`).
+Każdy plik `.wav`, który wczytuje gra, można zastąpić plikiem `.ogg` o tej
+samej nazwie obok niego; jeśli `.ogg` istnieje, zostanie użyty. Pliki stereo
+grają w stereo. Dekodowanie: [stb_vorbis](https://github.com/nothings/stb)
+(domena publiczna, `src/thirdparty/`).
 
-## Running
+## Uruchamianie
 
-The port reads the game files of the DOS original (its `Data/DANE` folder),
-kept in this repository's `data/`. The only change from the original is the
-music: `MUZYKA*.ogg` replace the `MUZYKA*.wav` with better versions of the
-same tracks. The game expects them next to the executable:
+Port czyta pliki gry z oryginału na DOS (jego katalog `Data/DANE`), trzymane
+w katalogu `data/` tego repozytorium. Jedyna zmiana względem oryginału to
+muzyka: `MUZYKA*.ogg` zastępują `MUZYKA*.wav` lepszymi wersjami tych samych
+utworów. Gra szuka ich obok pliku wykonywalnego:
 
 ```
 hotline-pabianitze(.exe)
 data/            <- PCX, WAV/, MAP, PAL.DAT, ...
 ```
 
-File names are matched case-insensitively. Where it looks, in order:
-1. `--data <dir>`
-2. `data/` next to the executable, or `../data`, so a build directory inside
-   the repository works as is
-3. an original install layout next to the executable (`DANE/` or `Data/DANE/`)
-4. the same names relative to the current directory
+Wielkość liter w nazwach plików nie ma znaczenia. Kolejność szukania:
+1. `--data <katalog>`
+2. `data/` obok pliku wykonywalnego albo `../data`, więc katalog budowania
+   wewnątrz repozytorium działa od razu
+3. układ oryginalnej instalacji obok pliku wykonywalnego (`DANE/` lub
+   `Data/DANE/`)
+4. te same nazwy względem bieżącego katalogu
 
-Options:
+Opcje:
 
-| Option | Meaning |
+| Opcja | Znaczenie |
 |---|---|
-| `--data DIR` | location of the game files (default: `data/`) |
-| `--fps N` | game loop rate (default 30; the original ran as fast as the CPU allowed) |
-| `--scale N` | initial window size (N × 320x240, default 3) |
-| `--width W`, `--height H` | initial window size in pixels; one alone gives the other at 4:3. Overrides `--scale` |
-| `--fullscreen` | go fullscreen right after start, as Alt+Enter does; Alt+Enter returns to the window size |
-| `--mouse-sens F` | mouse turning speed (default 2.0) |
-| `--no-widescreen` | keep the original 4:3 view in a wide window |
-| `--mission N` | skip the menu and start at mission N (2–7), for testing |
+| `--data KATALOG` | położenie plików gry (domyślnie `data/`) |
+| `--fps N` | tempo pętli gry (domyślnie 30; oryginał chodził tak szybko, jak pozwalał procesor) |
+| `--scale N` | początkowy rozmiar okna (N × 320x240, domyślnie 3) |
+| `--width SZER`, `--height WYS` | początkowy rozmiar okna w pikselach; podanie tylko jednego wylicza drugi w proporcji 4:3. Ma pierwszeństwo przed `--scale` |
+| `--fullscreen` | pełny ekran zaraz po starcie, tak jak Alt+Enter; Alt+Enter wraca do okna w podanym rozmiarze |
+| `--mouse-sens F` | czułość obracania myszą (domyślnie 2.0) |
+| `--no-widescreen` | oryginalny widok 4:3 także w szerokim oknie |
+| `--mission N` | pomija menu i zaczyna od misji N (2–7), do testów |
 
-On foot, the 3D view widens with the window, up to 16:9; the life bar moves
-to the left corner and the mines counter to the right. Vehicles, the menus
-and the story screens stay 4:3 with black bars at the sides.
+Pieszo widok 3D poszerza się razem z oknem, maksymalnie do 16:9; pasek życia
+przesuwa się wtedy do lewego rogu, a licznik min do prawego. Pojazdy, menu
+i ekrany fabularne zostają w 4:3 z czarnymi pasami po bokach.
 
-After the intro comes the original title screen: **1 – Nowa gra**, **2 –
-Kontynuuj**. Kontynuuj loads the game saved with F5, and is dimmed when there
-is no save. Saves are stored in the user data directory, e.g.
-`~/.local/share/Wykop GameDev/Hotline Pabianitze/zapis.sav` or
-`%APPDATA%\Wykop GameDev\Hotline Pabianitze\`. Death, a failed mission and the
-ending return to this screen.
+Po intrze pojawia się oryginalny ekran tytułowy: **1 – Nowa gra**,
+**2 – Kontynuuj**. Kontynuuj wczytuje grę zapisaną klawiszem F5 i jest
+przyciemnione, gdy zapisu nie ma. Zapis trafia do katalogu danych
+użytkownika, np. `~/.local/share/Wykop GameDev/Hotline Pabianitze/zapis.sav`
+albo `%APPDATA%\Wykop GameDev\Hotline Pabianitze\`. Śmierć, przegrana misja
+i zakończenie wracają do tego ekranu.
 
-## Controls
+## Sterowanie
 
-The original keys all work as before. Modern controls come on top:
+Wszystkie oryginalne klawisze działają jak dawniej. Nowoczesne sterowanie
+działa dodatkowo:
 
-| Original | Modern | Gamepad | Action |
+| Oryginał | Nowoczesne | Pad | Akcja |
 |---|---|---|---|
-| ↑ ↓ | W S | left stick | forward / back |
-| ← → | mouse | right stick | turn |
-| — | A D | left stick | strafe (on foot); steer in vehicles |
-| Ctrl | left mouse button | triggers | fire |
-| Space | right mouse button | A, Start | enter/leave vehicle, talk, dismiss screens |
-| 1–6 | | d-pad ← ↑ → ↓, X, B | weapons (when collected) |
-| W | E | Y | wipers (in the car) |
-| F11 | | Back | brightness |
-| F5 / F6 | | LB / RB | save / load |
-| Ctrl+F11 / Ctrl+F12 | | | slower / faster game (±5 fps) |
-| Esc | | | back to the title screen (Esc there quits) |
+| ↑ ↓ | W S | lewa gałka | naprzód / do tyłu |
+| ← → | mysz | prawa gałka | obrót |
+| — | A D | lewa gałka | ruch w bok (pieszo); skręt w pojazdach |
+| Ctrl | lewy przycisk myszy | spusty | strzał |
+| Spacja | prawy przycisk myszy | A, Start | wsiadanie/wysiadanie, rozmowa, zamykanie ekranów |
+| 1–6 | | krzyżak ← ↑ → ↓, X, B | bronie (gdy zebrane) |
+| W | E | Y | wycieraczki (w samochodzie) |
+| F11 | | Back | jasność |
+| F5 / F6 | | LB / RB | zapis / wczytanie |
+| Ctrl+F11 / Ctrl+F12 | | | wolniejsza / szybsza gra (±5 fps) |
+| Esc | | | powrót do ekranu tytułowego (tam Esc wychodzi z gry) |
 
-## Repository layout
+## Układ repozytorium
 
-| Path | Contents |
+| Ścieżka | Zawartość |
 |---|---|
-| `src/` | the port: `game.c` (main loop, story), `render.c` (raycaster, sprites, HUD), `loaders.c` (maps, PCX, tables), `platform.c` (SDL3 stand-ins for VGA/DOS/Allegro) |
-| `re/` | reverse-engineering material: Ghidra scripts, decompiled functions, symbol and global lists, [notes](re/NOTES.md) |
-| `docs/DEVIATIONS.md` | every intentional difference from the original |
-| `data/` | the game files |
-| `deps/sdl3-mingw/` | SDL3 for the Windows build (zlib license, `LICENSE.txt`) |
-| `cmake/` | MinGW-w64 toolchain file, `zig cc` wrappers |
-| `tools/` | Windows build, bundle, font generator |
+| `src/` | port: `game.c` (główna pętla, fabuła), `render.c` (raycaster, sprite'y, HUD), `loaders.c` (mapy, PCX, tablice), `platform.c` (zamienniki VGA/DOS/Allegro na SDL3) |
+| `re/` | materiały z reverse engineeringu: skrypty Ghidry, zdekompilowane funkcje, listy symboli i zmiennych globalnych, [notatki](re/NOTES.md) |
+| `docs/DEVIATIONS.md` | wszystkie celowe różnice względem oryginału |
+| `data/` | pliki gry |
+| `deps/sdl3-mingw/` | SDL3 do wersji na Windowsa (licencja zlib, `LICENSE.txt`) |
+| `cmake/` | plik toolchaina MinGW-w64, nakładki na `zig cc` |
+| `tools/` | budowanie dla Windowsa, paczka, generator czcionki |

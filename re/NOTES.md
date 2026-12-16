@@ -1,60 +1,65 @@
-# Reverse-engineering notes
+# Notatki z reverse engineeringu
 
-## The binary
-The original `Data/START.EXE` (not in this repository) is a DJGPP COFF executable (gcc 2.7.2, C++, Allegro 3.0)
-behind the 2048-byte go32 stub. The game is a 1999 raycaster, "Niszczyciel" by
-Tomasz Raniszewski, reworked in 2013 into Hotline Pabianitze.
+## Plik wykonywalny
+Oryginalny `Data/START.EXE` (nie ma go w tym repozytorium) to plik
+wykonywalny DJGPP COFF (gcc 2.7.2, C++, Allegro 3.0) za 2048-bajtowym
+stubem go32. Gra to raycaster „Niszczyciel” Tomasza Raniszewskiego z 1999
+roku, przerobiony w 2013 na Hotline Pabianitze.
 
 ```sh
 tail -c +2049 START.EXE > re/start.coff
 ```
 
-`re/start.coff` is kept here, so the steps below work without the EXE.
+`re/start.coff` jest trzymany tutaj, więc poniższe kroki działają bez EXE.
 
-The COFF **still has its symbol table**, so every function and global has its
-original name. Use `objdump -t` addresses; `nm` shows them off by 0x10a8.
+COFF **nadal ma tablicę symboli**, więc każda funkcja i zmienna globalna ma
+oryginalną nazwę. Używaj adresów z `objdump -t`; `nm` pokazuje je przesunięte
+o 0x10a8.
 
-## Ghidra workflow
-From `re/`, after a first `-import start.coff -overwrite`:
+## Praca z Ghidrą
+Z katalogu `re/`, po pierwszym `-import start.coff -overwrite`:
 
 ```sh
 /opt/ghidra/support/analyzeHeadless ghidra hp -process start.coff -noanalysis \
     -scriptPath scripts -postScript ExportGame.java $PWD/decomp
 ```
 
-`scripts/ExportGame.java` fixes three things that otherwise ruin the
-decompile, then writes `decomp/*.c`:
-- `.data`/`.bss` are marked volatile. The game busy-waits on IRQ-driven
-  globals (`keyb`, `retrace_count`), and without this Ghidra drops the code
-  after those loops as unreachable.
-- `exit`/`_exit`/`_abort` are marked noreturn.
-- cdecl prototypes are applied to libc/Allegro calls; without them call
-  arguments go missing.
+`scripts/ExportGame.java` poprawia trzy rzeczy, które inaczej psują
+dekompilację, a potem zapisuje `decomp/*.c`:
+- `.data`/`.bss` są oznaczone jako volatile. Gra aktywnie czeka na zmienne
+  globalne ustawiane przez przerwania (`keyb`, `retrace_count`), a bez tego
+  Ghidra uznaje kod za tymi pętlami za nieosiągalny i go pomija.
+- `exit`/`_exit`/`_abort` są oznaczone jako noreturn.
+- Wywołania libc/Allegro dostają prototypy cdecl; bez nich giną argumenty
+  wywołań.
 
-Other helpers:
-- `scripts/ExportSymbols.java` writes `symbols_all.txt`.
-- `globals.txt` lists globals with sizes and initial values.
-- `scripts/peek.py start.coff d|i|h|b|f|s <hexaddr> [n]` reads typed values
-  (constants) from the image.
+Inne narzędzia:
+- `scripts/ExportSymbols.java` zapisuje `symbols_all.txt`.
+- `globals.txt` zawiera zmienne globalne z rozmiarami i wartościami
+  początkowymi.
+- `scripts/peek.py start.coff d|i|h|b|f|s <adres_hex> [n]` czyta z obrazu
+  wartości danego typu (stałe).
 
-Ghidra's `ROUND(x)` here is C truncation: gcc sets the x87 control word to
-chop before `fistp`, so it maps to a plain `(int)` cast.
+`ROUND(x)` w Ghidrze oznacza tutaj obcięcie jak w C: gcc ustawia słowo
+sterujące x87 na obcinanie przed `fistp`, więc odpowiada to zwykłemu
+rzutowaniu `(int)`.
 
-x87 comparisons come out as
+Porównania x87 wychodzą jako
 
 ```c
 (byte)(A < B | (byte)(NAN(..) << 10 >> 8) | (byte)((A == B) << 0xe >> 8)) == 1
 ```
 
-That is `fcom` + `fnstsw` + `and ah, 0x45` + `cmp ah, 1`: only C0 is set, so
-it means **strictly** `A < B`, not `A <= B`. `== 0x40` means `A == B`, and a
-plain `(... & 0x45) == 0` means `A > B`. Reading the pattern as `<=` made
-turning right and walking backwards stick at the start speed. Check the
-disassembly (`objdump -d --start-address=...`) when in doubt.
+To `fcom` + `fnstsw` + `and ah, 0x45` + `cmp ah, 1`: ustawiony jest tylko C0,
+więc oznacza to **ostro** `A < B`, a nie `A <= B`. `== 0x40` oznacza
+`A == B`, a samo `(... & 0x45) == 0` oznacza `A > B`. Odczytanie tego wzorca
+jako `<=` sprawiło, że obrót w prawo i chód do tyłu utykały na prędkości
+startowej. W razie wątpliwości sprawdź deasemblację
+(`objdump -d --start-address=...`).
 
-## Functions
+## Funkcje
 
-| Address | Function | Port |
+| Adres | Funkcja | W porcie |
 |---|---|---|
 | 0x260c | `main` | `game.c: game_stage()` |
 | 0x8d1c | `ray_cast()` | `render.c` |
@@ -66,55 +71,57 @@ disassembly (`objdump -d --start-address=...`) when in doubt.
 | 0x109bc | `move_fire_ball(Tsprite*)` | `render.c` |
 | 0x1251c | `check_bullet_collison_with_monster(Tsprite*)` | `render.c` |
 | 0x127ac | `monster_move(Tmonster*)` | `render.c` |
-| 0x129ec | `map()` (unused, `map_mode` stays -1) | `render.c` |
+| 0x129ec | `map()` (nieużywana, `map_mode` zostaje -1) | `render.c` |
 | 0x12cfc | `allocate_mem()` | `loaders.c` |
 | 0x1399c | `load_gfx_data()` | `loaders.c` |
 | 0x14600 | `setmode(short)` | `loaders.c` |
 | 0x14640 | `load_pcx(char*, uchar*, short)` | `loaders.c` |
-| 0x14820 | `write_pcx` (unused) | — |
+| 0x14820 | `write_pcx` (nieużywana) | — |
 | 0x149a0 | `set_pal(uchar[][3], int)` | `loaders.c` |
 | 0x14a8c | `build_tables()` | `loaders.c` |
 | 0x14d38 | `keyboard_handler()` (INT 9) | `loaders.c` |
 
-## Program structure
-- `main()` restarts itself recursively (`main();`) to move to the next
-  mission (`etap`). The globals `fifo` (IRQ/Allegro init), `razk` (intro)
-  and `sa` (allocation) guard the one-time parts. ESC (`keyb == 1`) returns 0
-  all the way up. The port turns this into a loop.
-- `etap` is the stage: 0 = mission 1, then 2..7 = missions 2..7 (there's
-  no stage 1).
-- Story screens use text mode 3 with conio. `cprintf` uses the attribute and
-  `\n` is only a line feed; `printf` goes through the BIOS TTY and keeps the
-  cell attribute. The intro's "─" padding runs (0xC4) are black on black.
-- Input: `keyb` is the last raw XT scancode (releases have bit 7 set), and
-  `keystate` holds arrow/Ctrl bits: DOWN 1, UP 2, LEFT 4, RIGHT 8, CTRL 0x10.
-- Timing: `retrace_count` is 70 Hz and `clock()` is 91 Hz. The game loop
-  itself isn't throttled.
+## Struktura programu
+- `main()` wywołuje sam siebie rekurencyjnie (`main();`), żeby przejść do
+  następnej misji (`etap`). Zmienne globalne `fifo` (inicjalizacja
+  przerwań/Allegro), `razk` (intro) i `sa` (alokacja) pilnują części
+  wykonywanych raz. ESC (`keyb == 1`) zwraca 0 aż do samej góry. Port zamienia
+  to na pętlę.
+- `etap` to etap gry: 0 = misja 1, dalej 2..7 = misje 2..7 (etapu 1 nie ma).
+- Ekrany fabularne używają trybu tekstowego 3 z conio. `cprintf` używa
+  atrybutu, a `\n` to tylko przejście do nowej linii; `printf` idzie przez
+  BIOS TTY i zachowuje atrybut komórki. Wypełnienia „─” (0xC4) w intro są
+  czarne na czarnym.
+- Wejście: `keyb` to ostatni surowy scancode XT (puszczenia mają ustawiony
+  bit 7), a `keystate` trzyma bity strzałek/Ctrl: DÓŁ 1, GÓRA 2, LEWO 4,
+  PRAWO 8, CTRL 0x10.
+- Czas: `retrace_count` ma 70 Hz, a `clock()` 91 Hz. Sama pętla gry nie jest
+  spowalniana.
 
-## Data layout
-- World units: 128 per cell, angles 0..1920. Trig is
+## Układ danych
+- Jednostki świata: 128 na pole, kąty 0..1920. Trygonometria to
   `cos(6.28 * a / 1920)` (sic, 6.28).
-- `world[31][31]` @ 0x5d2a8 is the wall/object layer, indexed `[x][y]`.
-  `world1` @ 0x5e1ac is the floor/overlay layer (`LEVELn-P.MAP`).
-  Ghidra names some neighbour accesses after unrelated symbols:
+- `world[31][31]` @ 0x5d2a8 to warstwa ścian/obiektów, indeksowana `[x][y]`.
+  `world1` @ 0x5e1ac to warstwa podłogi/nakładek (`LEVELn-P.MAP`).
+  Ghidra nazywa niektóre odczyty sąsiednich pól od niezwiązanych symboli:
   `DAT_5d324` = `world[x+1][y]`, `__polis2` = `world[x-1][y]`,
   `_n_dead` = `world[x][y-1]`, `DAT_5d2ac` = `world[x][y+1]`.
-- `Tsprite` (0x1c bytes): x, y, size, dist, image, solid, angle.
-- `Tmonster` (0x20 bytes): x, y, step, angle, dist, image, ?, state (byte).
-- `fire_ball` @ 0x5fc60 is a global `Tsprite`. Its angle is -1 when idle and
-  -2 while exploding.
-- `wod[1..5]` @ 0x5f898 runs into `pl`, which therefore acts as `wod[6]`.
-- Doubles: `iki` (100.0), `pozx1`/`pozy1` (4.0, the Papanator),
-  `copx/copy`, `copx1/copy1` (cops), `pozx/pozy` (Papamobile), `speed1`,
-  `spede`.
-- Map files: an ASCII header `w h monsters objects`, then a 30x30 grid.
-  Negative codes are objects, see `loadmap()` in `src/loaders.c`.
-- `PAL.DAT` holds 768 bytes of 6-bit palette. `SHADE.DAT`/`FOG.DAT` are
-  256x256 light tables, indexed `[light][colour]`.
-- `load_pcx` ignores `bytes_per_line` and overwrites `Palette` with the
-  file's 256-colour palette.
+- `Tsprite` (0x1c bajtów): x, y, size, dist, image, solid, angle.
+- `Tmonster` (0x20 bajtów): x, y, step, angle, dist, image, ?, state (bajt).
+- `fire_ball` @ 0x5fc60 to globalny `Tsprite`. Jego angle wynosi -1, gdy jest
+  bezczynny, i -2 podczas wybuchu.
+- `wod[1..5]` @ 0x5f898 przechodzi w `pl`, które działa więc jako `wod[6]`.
+- Liczby double: `iki` (100.0), `pozx1`/`pozy1` (4.0, Papanator),
+  `copx/copy`, `copx1/copy1` (policjanci), `pozx/pozy` (Papamobile),
+  `speed1`, `spede`.
+- Pliki map: nagłówek ASCII `szer wys potwory obiekty`, potem siatka 30x30.
+  Ujemne kody to obiekty, zob. `loadmap()` w `src/loaders.c`.
+- `PAL.DAT` zawiera 768 bajtów 6-bitowej palety. `SHADE.DAT`/`FOG.DAT` to
+  tablice oświetlenia 256x256, indeksowane `[światło][kolor]`.
+- `load_pcx` ignoruje `bytes_per_line` i nadpisuje `Palette` 256-kolorową
+  paletą z pliku.
 
-## Bugs found
-See `docs/DEVIATIONS.md`. The headline one is that every story screen leaves
-`keyb == 0x39` behind, which makes Space-triggered screens fire again
-straight away.
+## Znalezione błędy
+Zob. `docs/DEVIATIONS.md`. Najważniejszy: każdy ekran fabularny zostawia
+`keyb == 0x39`, przez co ekrany wyzwalane spacją od razu odpalają się
+ponownie.
