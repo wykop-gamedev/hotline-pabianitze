@@ -1,0 +1,19 @@
+# build output
+build/
+build-*/
+dist/
+
+# Ghidra project (re-created from re/start.coff, see re/NOTES.md)
+re/ghidra/
+
+# SDL3 MinGW package: only the 64-bit runtime, headers, import library and
+# CMake config are kept (tools/build-windows.sh)
+deps/dl/
+deps/sdl3-mingw/*
+!deps/sdl3-mingw/LICENSE.txt
+!deps/sdl3-mingw/x86_64-w64-mingw32/
+deps/sdl3-mingw/x86_64-w64-mingw32/share/
+deps/sdl3-mingw/x86_64-w64-mingw32/lib/pkgconfig/
+deps/sdl3-mingw/x86_64-w64-mingw32/lib/libSDL3_test.a
+deps/sdl3-mingw/x86_64-w64-mingw32/lib/cmake/SDL3/SDL3test*
+deps/sdl3-mingw/x86_64-w64-mingw32/include/SDL3/SDL_test*
